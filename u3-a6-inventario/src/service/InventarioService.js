@@ -2,44 +2,52 @@ import { Router } from 'express';
 
 const router = Router();
 
-let items = [
-    { id: 1, nombre: "Espada de Hierro", categoria: "ARMA", cantidad: 1, valor: 150 },
-    { id: 2, nombre: "Poción de Vida", categoria: "CONSUMIBLE", cantidad: 5, valor: 25 }
+let inventario = [
+    {
+        id: 1,
+        nombre: "Poción de vida",
+        tipo: "CONSUMIBLE",
+        cantidad: 5,
+        valor: 50
+    },
+    {
+        id: 2,
+        nombre: "Espada de hierro",
+        tipo: "ARMA",
+        cantidad: 1,
+        valor: 250
+    },
+    {
+        id: 3,
+        nombre: "Escudo de madera",
+        tipo: "ARMADURA",
+        cantidad: 1,
+        valor: 100
+    }
 ];
 
-const CATEGORIAS_VALIDAS = ["ARMA", "ARMADURA", "CONSUMIBLE"];
+const TIPOS_VALIDOS = ["ARMA", "ARMADURA", "CONSUMIBLE"];
 
 const generarId = () => {
-    return items.length > 0 ? Math.max(...items.map(i => i.id)) + 1 : 1;
+    return inventario.length > 0 ? Math.max(...inventario.map(i => i.id)) + 1 : 1;
 };
 
-// 1. Consultar todo el inventario (GET /inventario)
+// 1. Consultar todos los objetos disponibles (GET /inventario)
 router.get('/', (req, res) => {
-    res.json(items);
+    res.json(inventario);
 });
 
-// 2. Consultar ítem por ID (GET /inventario/:id)
-router.get('/:id', (req, res) => {
-    const id = parseInt(req.params.id);
-    const item = items.find(i => i.id === id);
-
-    if (!item) {
-        return res.status(404).json({ mensaje: "Ítem no encontrado" });
-    }
-    res.json(item);
-});
-
-// 3. Registrar ítem (POST /inventario)
+// 2. Registrar nuevo objeto (POST /inventario)
 router.post('/', (req, res) => {
-    const { nombre, categoria, cantidad, valor } = req.body;
+    const { nombre, tipo, cantidad, valor } = req.body;
 
     if (!nombre || typeof nombre !== 'string' || nombre.trim() === '') {
         return res.status(400).json({ mensaje: "El nombre es obligatorio" });
     }
 
-    if (!CATEGORIAS_VALIDAS.includes(categoria)) {
+    if (!TIPOS_VALIDOS.includes(tipo)) {
         return res.status(400).json({
-            mensaje: "Categoría inválida. Debe ser ARMA, ARMADURA o CONSUMIBLE"
+            mensaje: "El tipo debe ser ARMA, ARMADURA o CONSUMIBLE"
         });
     }
 
@@ -51,71 +59,49 @@ router.post('/', (req, res) => {
         return res.status(400).json({ mensaje: "El valor no puede ser negativo" });
     }
 
-    const nuevoItem = {
+    const nuevoObjeto = {
         id: generarId(),
         nombre: nombre.trim(),
-        categoria,
+        tipo,
         cantidad,
         valor
     };
 
-    items.push(nuevoItem);
-    res.status(201).json(nuevoItem);
+    inventario.push(nuevoObjeto);
+    res.status(201).json(nuevoObjeto);
 });
 
-// 4. Actualizar ítem (PUT /inventario/:id)
-router.put('/:id', (req, res) => {
+// 3. Utilizar un objeto del inventario (PUT /inventario/:id/usar)
+router.put('/:id/usar', (req, res) => {
     const id = parseInt(req.params.id);
-    const item = items.find(i => i.id === id);
-
-    if (!item) {
-        return res.status(404).json({ mensaje: "Ítem no encontrado" });
-    }
-
-    const { nombre, categoria, cantidad, valor } = req.body;
-
-    if (nombre !== undefined) {
-        if (typeof nombre !== 'string' || nombre.trim() === '') {
-            return res.status(400).json({ mensaje: "El nombre no puede estar vacío" });
-        }
-        item.nombre = nombre.trim();
-    }
-
-    if (categoria !== undefined) {
-        if (!CATEGORIAS_VALIDAS.includes(categoria)) {
-            return res.status(400).json({ mensaje: "Categoría inválida" });
-        }
-        item.categoria = categoria;
-    }
-
-    if (cantidad !== undefined) {
-        if (typeof cantidad !== 'number' || cantidad <= 0) {
-            return res.status(400).json({ mensaje: "La cantidad debe ser mayor a cero" });
-        }
-        item.cantidad = cantidad;
-    }
-
-    if (valor !== undefined) {
-        if (typeof valor !== 'number' || valor < 0) {
-            return res.status(400).json({ mensaje: "El valor no puede ser negativo" });
-        }
-        item.valor = valor;
-    }
-
-    res.json(item);
-});
-
-// 5. Eliminar ítem (DELETE /inventario/:id)
-router.delete('/:id', (req, res) => {
-    const id = parseInt(req.params.id);
-    const indice = items.findIndex(i => i.id === id);
+    const indice = inventario.findIndex(i => i.id === id);
 
     if (indice === -1) {
-        return res.status(404).json({ mensaje: "Ítem no encontrado" });
+        return res.status(404).json({ mensaje: "Objeto no encontrado en el inventario" });
     }
 
-    const [eliminado] = items.splice(indice, 1);
-    res.json({ mensaje: "Ítem eliminado", item: eliminado });
+    const objeto = inventario[indice];
+
+    if (objeto.cantidad <= 0) {
+        return res.status(400).json({ mensaje: "No se puede utilizar un objeto con cantidad igual a cero" });
+    }
+
+    // Restar una unidad
+    objeto.cantidad -= 1;
+
+    // Si la cantidad llega a cero, eliminar del inventario
+    if (objeto.cantidad === 0) {
+        inventario.splice(indice, 1);
+        return res.json({
+            mensaje: `Usaste ${objeto.nombre} y se agotó, por lo que fue eliminado del inventario`,
+            objeto
+        });
+    }
+
+    res.json({
+        mensaje: `Usaste ${objeto.nombre}. Unidades restantes: ${objeto.cantidad}`,
+        objeto
+    });
 });
 
 export default router;
